@@ -1,0 +1,9 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /weather-app/public/ # Ganti dengan nama folder proyekmu di laragon/www atau sub-folder
+                                     # Jika kamu host di root domain, bisa hapus ini atau ganti dengan /
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
