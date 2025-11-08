@@ -64,4 +64,10 @@ class User {
             ':role' => $role
         ]);
     }
+    
+    public function findAll(): array {
+        $stmt = $this->db->prepare("SELECT id, username, email FROM users");
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
 }

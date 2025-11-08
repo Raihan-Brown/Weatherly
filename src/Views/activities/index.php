@@ -3,7 +3,6 @@
 
 <main class="container mx-auto p-6 md:p-10 flex-grow">
     
-    <!-- Header Halaman -->
     <div class="flex justify-between items-center mb-8">
         <h1 class="text-4xl font-extrabold text-gray-900 dark:text-white">
             Kelola Aktivitas Harian
@@ -13,7 +12,6 @@
         </p>
     </div>
 
-    <!-- Tampilkan Notifikasi (Success/Error/Info) -->
     <?php if (isset($success_message)): ?>
         <div class="bg-green-100 border border-green-400 text-green-700 dark:bg-green-900/50 dark:border-green-700 dark:text-green-300 px-4 py-3 rounded-lg relative mb-6" role="alert">
             <strong class="font-bold">Sukses!</strong>
@@ -35,7 +33,6 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
-        <!-- Form Tambah Aktivitas (Create) -->
         <div class="lg:col-span-1">
             <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 sticky top-24">
                 <h2 class="text-2xl font-semibold text-indigo-600 dark:text-indigo-400 mb-4">Tambah Aktivitas Baru</h2>
@@ -78,7 +75,6 @@
             </div>
         </div>
 
-        <!-- Daftar Aktivitas (Read) -->
         <div class="lg:col-span-2">
             <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
@@ -111,8 +107,7 @@
                                         <div class="text-xs text-gray-500 dark:text-gray-400 capitalize"><?= htmlspecialchars($act['status']) ?></div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-bold">
-                                        <!-- FITUR SARAN CUACA -->
-                                        <?php if ($act['saran']): ?>
+                                        <?php if (!empty($act['saran'])): ?>
                                             <span class="<?= htmlspecialchars($act['saran']['color']) ?>"><?= htmlspecialchars($act['saran']['text']) ?></span>
                                         <?php else: ?>
                                             <span class="text-gray-400">-</span>

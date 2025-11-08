@@ -14,21 +14,22 @@ use PHPMailer\PHPMailer\Exception as PHPMailerException;
 
 class NotificationService {
     
-    private PDO $db;
+    private \PDO $db;
     private PushSubscription $pushModel;
     private NotificationLog $logModel;
     private array $vapidKeys;
 
-    public function __construct(PDO $db) {
+    public function __construct(\PDO $db) {
         $this->db = $db;
         $this->pushModel = new PushSubscription($db);
         $this->logModel = new NotificationLog($db);
 
+        // GANTI SEMUA getenv() MENJADI $_ENV[]
         $this->vapidKeys = [
             'VAPID' => [
-                'subject' => getenv('VAPID_SUBJECT'),
-                'publicKey' => getenv('VAPID_PUBLIC_KEY'),
-                'privateKey' => getenv('VAPID_PRIVATE_KEY'),
+                'subject' => $_ENV['VAPID_SUBJECT'] ?? 'mailto:admin@weatherly.com',
+                'publicKey' => $_ENV['VAPID_PUBLIC_KEY'] ?? null,
+                'privateKey' => $_ENV['VAPID_PRIVATE_KEY'] ?? null,
             ],
         ];
     }
@@ -70,6 +71,11 @@ class NotificationService {
      * Logika pengiriman Web Push.
      */
     private function sendWebPush(int $userId, array $subscriptions, string $title, string $body, string $url): bool {
+        if (empty($this->vapidKeys['VAPID']['publicKey']) || empty($this->vapidKeys['VAPID']['privateKey'])) {
+            error_log('VAPID keys are not set. Skipping Web Push.');
+            return false;
+        }
+
         $payload = json_encode([
             'title' => $title,
             'body' => $body,
@@ -114,15 +120,16 @@ class NotificationService {
             // Konfigurasi Server (ambil dari .env)
             // $mail->SMTPDebug = 2; // Aktifkan untuk debug
             $mail->isSMTP();
-            $mail->Host       = getenv('SMTP_HOST');
+            // GANTI SEMUA getenv() MENJADI $_ENV[]
+            $mail->Host       = $_ENV['SMTP_HOST'] ?? 'localhost';
             $mail->SMTPAuth   = true;
-            $mail->Username   = getenv('SMTP_USER');
-            $mail->Password   = getenv('SMTP_PASS');
-            $mail->SMTPSecure = getenv('SMTP_SECURE') ?? PHPMailer::ENCRYPTION_STARTTLS;
-            $mail->Port       = getenv('SMTP_PORT');
+            $mail->Username   = $_ENV['SMTP_USER'] ?? '';
+            $mail->Password   = $_ENV['SMTP_PASS'] ?? '';
+            $mail->SMTPSecure = $_ENV['SMTP_SECURE'] ?? PHPMailer::ENCRYPTION_STARTTLS;
+            $mail->Port       = $_ENV['SMTP_PORT'] ?? 587;
 
             // Penerima
-            $mail->setFrom(getenv('MAIL_FROM_ADDRESS'), getenv('MAIL_FROM_NAME'));
+            $mail->setFrom($_ENV['MAIL_FROM_ADDRESS'] ?? 'no-reply@example.com', $_ENV['MAIL_FROM_NAME'] ?? 'Weatherly');
             $mail->addAddress($toEmail, $toName);
 
             // Konten

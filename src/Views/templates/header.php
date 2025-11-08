@@ -24,6 +24,10 @@
         .dark {
             color-scheme: dark; /* Membantu browser merender form inputs dengan tema gelap */
         }
+        /* PERBAIKAN: Memaksa Chart.js menggunakan background transparan di Dark Mode */
+        .dark canvas {
+             background-color: transparent !important;
+        }
     </style>
     
     <script>
@@ -38,7 +42,6 @@
 </head>
 <body class="flex flex-col min-h-screen"> 
 
-<!-- (BARU) SCRIPT UNTUK WEB PUSH NOTIFICATION -->
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         // Cek apakah Service Worker dan Push API didukung browser
@@ -75,7 +78,7 @@
      */
     function askForNotificationPermission(swReg) {
         // (PENTING) Ambil VAPID Public Key dari .env (dilempar oleh PHP)
-        const vapidPublicKey = "<?= htmlspecialchars(getenv('VAPID_PUBLIC_KEY')) ?>";
+        const vapidPublicKey = "<?= htmlspecialchars($_ENV['VAPID_PUBLIC_KEY'] ?? '') ?>";
         
         if (!vapidPublicKey) {
             console.error('VAPID Public Key tidak di-set di .env!');

@@ -22,11 +22,12 @@ class Database {
      */
     public static function getConnection(): PDO {
         if (self::$instance === null) {
-            $dbHost = getenv('DB_HOST') ?: 'localhost';
-            $dbPort = getenv('DB_PORT') ?: '3306';
-            $dbName = getenv('DB_NAME') ?: 'weather_app';
-            $dbUser = getenv('DB_USER') ?: 'root';
-            $dbPass = getenv('DB_PASS') ?: '';
+            // GANTI SEMUA getenv() MENJADI $_ENV[]
+            $dbHost = $_ENV['DB_HOST'] ?? 'localhost';
+            $dbPort = $_ENV['DB_PORT'] ?? '3306';
+            $dbName = $_ENV['DB_NAME'] ?? 'weather_app';
+            $dbUser = $_ENV['DB_USER'] ?? 'root';
+            $dbPass = $_ENV['DB_PASS'] ?? '';
 
             $dsn = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
 

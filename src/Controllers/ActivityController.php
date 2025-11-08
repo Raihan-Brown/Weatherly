@@ -4,7 +4,7 @@ namespace App\Controllers;
 
 use App\Config\Database;
 use App\Models\Activity;
-use App\Models\Location; // Kita butuh ini untuk tahu lokasi user
+use App\Models\Location;
 use App\Services\WeatherApiClient;
 use App\Services\CacheService;
 use App\Utils\View;
@@ -13,25 +13,24 @@ use DateTime;
 
 class ActivityController {
     
-    private PDO $db;
+    private \PDO $db;
     private Activity $activityModel;
     private Location $locationModel;
-    private WeatherApiClient $weatherApi;
+    private ?WeatherApiClient $weatherApi; // <-- Boleh null
     private int $userId;
 
     public function __construct() {
-        AuthMiddleware::check(); // Lindungi
+        AuthMiddleware::check();
         
         $this->db = Database::getConnection();
         $this->activityModel = new Activity($this->db);
         $this->locationModel = new Location($this->db);
         $this->userId = $_SESSION['user_id'];
 
-        $cacheService = new CacheService($this->db, 600); // Cache 10 menit
+        $cacheService = new CacheService($this->db, 600);
         try {
             $this->weatherApi = new WeatherApiClient($cacheService);
         } catch (\Exception $e) {
-            // Tangani jika API key tidak ada
             $_SESSION['error_message'] = 'Koneksi API Cuaca Gagal: ' . $e->getMessage();
             $this->weatherApi = null;
         }
@@ -39,35 +38,31 @@ class ActivityController {
 
     /**
      * Menampilkan daftar aktivitas + form tambah.
-     * Di sinilah kita menambahkan 'saran' cuaca.
+     * LOGIKA DIAMBIL ULANG
      */
     public function index(): void {
         $activities = $this->activityModel->findByUserId($this->userId);
-        
-        // Ambil lokasi pertama user sebagai lokasi default untuk cuaca
-        // Ini adalah penyederhanaan; idealnya, user memilih lokasi saat membuat aktivitas
         $defaultLocation = $this->locationModel->findByUserId($this->userId)[0] ?? null;
 
         $activitiesWithSaran = [];
         if ($defaultLocation && $this->weatherApi) {
-            // Ambil data prakiraan cuaca 7 hari
-            $weatherData = $this->weatherApi->getWeatherData(
+            // PANGGIL FUNGSI API BARU
+            $forecastData = $this->weatherApi->getForecast(
                 $defaultLocation['latitude'], 
                 $defaultLocation['longitude']
             );
-            $dailyForecasts = $weatherData['daily'] ?? [];
+            $forecastList = $forecastData['list'] ?? [];
 
             foreach ($activities as $activity) {
-                // Beri saran hanya untuk 'planned' & 'outdoor'
                 if ($activity['status'] === 'planned' && $activity['activity_type'] === 'outdoor') {
-                    $activity['saran'] = $this->getWeatherSaran($activity['activity_date'], $dailyForecasts);
+                    // PANGGIL LOGIKA SARAN BARU
+                    $activity['saran'] = $this->getWeatherSaran($activity['activity_date'], $forecastList);
                 } else {
                     $activity['saran'] = null;
                 }
                 $activitiesWithSaran[] = $activity;
             }
         } else {
-            // Jika tidak ada lokasi/API, tampilkan tanpa saran
             $activitiesWithSaran = $activities;
             if (!$defaultLocation) {
                  $_SESSION['info_message'] = 'Tambahkan Lokasi Favorit terlebih dahulu untuk mendapatkan saran cuaca pada aktivitas Anda.';
@@ -86,11 +81,9 @@ class ActivityController {
 
     /**
      * Logika untuk memberi saran cuaca.
-     * @param string $activityDate Tanggal aktivitas (YYYY-MM-DD)
-     * @param array $dailyForecasts Data dari API
-     * @return array [saran_teks, saran_warna (Tailwind class)]
+     * DITULIS ULANG TOTAL UNTUK API 5 HARI / 3 JAM
      */
-    private function getWeatherSaran(string $activityDate, array $dailyForecasts): array {
+    private function getWeatherSaran(string $activityDate, array $forecastList): ?array {
         $today = new DateTime('today');
         $date = new DateTime($activityDate);
         $diffDays = $today->diff($date)->days;
@@ -99,33 +92,47 @@ class ActivityController {
             return ['text' => 'Sudah Lewat', 'color' => 'text-gray-500'];
         }
         
-        // API OpenWeather (free) hanya memberi prakiraan 7 hari ke depan (index 0-7)
-        if ($diffDays > 7 || !isset($dailyForecasts[$diffDays])) {
-            return ['text' => 'Prakiraan belum tersedia', 'color' => 'text-gray-500'];
+        // API Gratis hanya memberi prakiraan 5 hari
+        if ($diffDays > 4) {
+            return ['text' => 'Prakiraan (5 hari) belum tersedia', 'color' => 'text-gray-500'];
         }
 
-        $forecast = $dailyForecasts[$diffDays];
-        $weatherCode = $forecast['weather'][0]['id'] ?? 800; // Ambil ID cuaca
-        $pop = $forecast['pop'] ?? 0; // Probability of Precipitation
+        // Cari prakiraan yang paling mendekati jam 12 siang pada hari H
+        $targetForecast = null;
+        $targetDateStr = $date->format('Y-m-d');
 
-        // Logika Saran Sederhana:
+        foreach ($forecastList as $forecast) {
+            // Cek apakah tanggalnya cocok
+            if (strpos($forecast['dt_txt'], $targetDateStr) !== false) {
+                // Ambil data jam 12 siang jika ada
+                if (strpos($forecast['dt_txt'], '12:00:00') !== false) {
+                    $targetForecast = $forecast;
+                    break; // Ditemukan
+                }
+                // Jika tidak ada, simpan saja yang pertama ditemukan
+                if ($targetForecast === null) {
+                    $targetForecast = $forecast;
+                }
+            }
+        }
+
+        if (!$targetForecast) {
+            return ['text' => 'Prakiraan tidak ditemukan', 'color' => 'text-gray-500'];
+        }
+
+        $weatherCode = $targetForecast['weather'][0]['id'] ?? 800;
+
+        // Logika Saran Sederhana (Sama seperti sebelumnya)
         // 8xx = Cerah/Berawan (Bagus)
         // 7xx = Kabut/Asap (Hati-hati)
-        // 6xx = Salju (Tidak relevan di ID)
-        // 5xx = Hujan (Buruk)
-        // 3xx = Gerimis (Buruk)
-        // 2xx = Badai (Sangat Buruk)
+        // 5xx, 3xx, 2xx = Hujan/Badai (Buruk)
         
         if ($weatherCode >= 800) { // Cerah / Berawan
             return ['text' => 'Cuaca Cerah!', 'color' => 'text-green-500'];
         } elseif ($weatherCode >= 700) { // Kabut
              return ['text' => 'Hati-hati (Kabut)', 'color' => 'text-yellow-500'];
-        } elseif ($weatherCode >= 500) { // Hujan
-             return ['text' => 'Resiko Hujan', 'color' => 'text-red-500'];
-        } elseif ($weatherCode >= 300) { // Gerimis
-             return ['text' => 'Resiko Gerimis', 'color' => 'text-red-500'];
-        } elseif ($weatherCode >= 200) { // Badai
-             return ['text' => 'Berbahaya (Badai)!', 'color' => 'text-red-700'];
+        } elseif ($weatherCode >= 200) { // Hujan, Gerimis, Badai
+             return ['text' => 'Resiko Hujan/Badai', 'color' => 'text-red-500'];
         }
         
         return ['text' => 'Periksa Cuaca', 'color' => 'text-gray-500'];
@@ -134,6 +141,7 @@ class ActivityController {
 
     /**
      * Menyimpan aktivitas baru (Create).
+     * (TIDAK ADA PERUBAHAN)
      */
     public function store(): void {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -157,6 +165,7 @@ class ActivityController {
 
     /**
      * Menampilkan form edit aktivitas.
+     * (TIDAK ADA PERUBAHAN)
      */
     public function edit(): void {
         $id = (int) ($_GET['id'] ?? 0);
@@ -175,6 +184,7 @@ class ActivityController {
 
     /**
      * Memperbarui aktivitas (Update).
+     * (TIDAK ADA PERUBAHAN)
      */
     public function update(): void {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -200,6 +210,7 @@ class ActivityController {
 
     /**
      * Menghapus aktivitas (Delete).
+     * (TIDAK ADA PERUBAHAN)
      */
     public function delete(): void {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {

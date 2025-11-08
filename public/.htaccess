@@ -1,7 +1,9 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /weather-app/public/ # Ganti dengan nama folder proyekmu di laragon/www atau sub-folder
-                                     # Jika kamu host di root domain, bisa hapus ini atau ganti dengan /
+    
+    # Komentar SEKARANG ada di barisnya sendiri
+    # Ganti '/weatherly/public/' jika nama folder Anda di 'www' berbeda
+    RewriteBase /weatherly/public/
 
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
